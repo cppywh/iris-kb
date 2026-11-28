@@ -1,0 +1,20 @@
+{
+  "article_id": "93469",
+  "cards": [
+    {
+      "id": "web-generic-auth-jpom-condition-expression-admin-session-bypass",
+      "path": "web/generic/auth",
+      "path_reason": "认证与会话是最具体的现有分类；核心场景是兼容认证头导致管理员会话绕过。"
+    },
+    {
+      "id": "web-generic-websocket-jpom-userid-condition-auth-bypass",
+      "path": "web/generic/websocket",
+      "path_reason": "WebSocket 是最具体的现有分类；记录同一根因的不同握手入口，并与 HTTP 认证头卡互链。"
+    },
+    {
+      "id": "web-java-rce-jpom-server-script-trigger-command-exec",
+      "path": "web/java/rce",
+      "path_reason": "Java 命令执行是最具体的现有分类；单独限定为已获管理员权限后滥用服务端脚本功能。"
+    }
+  ]
+}

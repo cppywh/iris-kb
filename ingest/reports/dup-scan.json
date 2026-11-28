@@ -1,0 +1,43 @@
+{
+  "articles": 1,
+  "cards": 3,
+  "total_pairs": 1,
+  "shown_pairs": 1,
+  "pairs": [
+    {
+      "a": {
+        "id": "web-generic-auth-jpom-condition-expression-admin-session-bypass",
+        "title": "Jpom JPOM-USER-TOKEN 条件表达式解析导致未授权管理员会话绕过",
+        "path": "web/generic/auth",
+        "status": "verified",
+        "article": "93469"
+      },
+      "b": {
+        "id": "web-generic-websocket-jpom-userid-condition-auth-bypass",
+        "title": "Jpom WebSocket userId 条件表达式解析导致握手认证绕过",
+        "path": "web/generic/websocket",
+        "status": "verified",
+        "article": "93469"
+      },
+      "verdict": "related",
+      "scores": {
+        "trigram": 0.208,
+        "title_trigram": 0.3438,
+        "body_containment": 0.2085,
+        "simhash_distance": 15,
+        "tag_overlap": 0.7,
+        "cosine": null
+      },
+      "excerpt_a": {
+        "conclusion": "Jpom v2.11.12 的兼容认证头未校验输入格式，外部字符串进入 `UserService.checkUser` 后被 Hutool 条件查询解析为表达式，可在未提供有效凭据时命中用户记录并建立管理员会话。",
+        "principle": "兼容认证入口从 `JPOM-USER-TOKEN` 读取字符串并直接调用 `checkUser`。`checkUser` 将该字符串写入用户模型的密码字段，再交给 `queryByBean`；底层 Hutool `Condition` 会把特定字符串解释为查询运算，而不是普通密码摘要。文章描述的靶场中，条件查询返回管理员记录，随后拦截器把用户对象写入会话，后续请求因会话而获得管理员身份。 文章明确将原因归纳为“外部输入 → Bean 字段 → queryByBean → 条件…",
+        "poc": ""
+      },
+      "excerpt_b": {
+        "conclusion": "Jpom v2.11.12 的 WebSocket 握手拦截器直接将 URL 的 `userId` 参数传入与 HTTP 认证共用的 `checkUser`，未做签名或会话绑定，导致同一条件表达式解析缺陷可从 WebSocket 入口触发认证绕过。",
+        "principle": "`ServerWebSocketInterceptor.beforeHandshake` 从握手请求查询参数取得 `userId`，再调用 `userService.checkUser`。该函数把输入放入用户模型字段并交给 Hutool 条件查询；因此 `userId` 的业务语义（用户标识）与底层查询语义（可解析条件）不一致。文章通过握手后续处理类型差异作对比：条件型输入进入了后续 handler 判断，而真实用户名按密码字段查询反而无法命中。该现象被文章用来证明用户校验阶…",
+        "poc": ""
+      }
+    }
+  ]
+}

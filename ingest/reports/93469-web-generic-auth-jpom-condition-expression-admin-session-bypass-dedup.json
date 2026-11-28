@@ -1,0 +1,275 @@
+{
+  "draft": {
+    "title": "Jpom JPOM-USER-TOKEN 条件表达式解析导致未授权管理员会话绕过",
+    "technique": "authentication-header-condition-expression-injection",
+    "tags": [
+      "java",
+      "jpom",
+      "auth-bypass",
+      "authentication",
+      "session",
+      "hutool",
+      "orm",
+      "condition-expression",
+      "cve-2026-120201"
+    ],
+    "aliases": [
+      "Jpom 认证绕过",
+      "JPOM-USER-TOKEN 认证绕过",
+      "Hutool Condition 认证绕过",
+      "queryByBean 条件表达式认证",
+      "CVE-2026-120201"
+    ]
+  },
+  "candidates": [
+    {
+      "id": "web-generic-auth-milvus-9091-expr-weak-token-unauth",
+      "title": "Milvus 9091 管理端口 /expr 弱默认 token：auth=by-dev 未授权执行表达式（CVE-2026-26190）",
+      "path": "web/generic/auth",
+      "filename": "web-generic-auth-milvus-9091-expr-weak-token-unauth.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "Milvus 的 9091 管理端口默认对外映射，其中 `/expr` 调试端点用从 `etcd.rootPath` 派生的默认值 `by-dev` 作为认证 token；任何知道 Milvus 默认配置的人都能带 `auth=by-dev` 未授权执行 expr-lang 表达式，且同端口上的 `/log/level`、`/eventlog`、`/metrics` 等端点同样无认证，形成管理面暴露与信息泄露。",
+        "principle": "- `internal/http/server.go` 在 9091 注册了 `/healthz`、`/log/level`、`/eventlog`、`/expr`、`/metrics`、`/management/stop` 等路由；这些路由不在 19530 的 gRPC 认证拦截器覆盖范围内。 - `/expr` 的 handler 直接从 query 取 `code` 与 `auth`，调用 `expr.Exec(code, auth)`；`expr.Init()` 把 …",
+        "poc": "# 健康检查与端口确认 curl -s http://target:9091/healthz # 弱 token 执行表达式 curl -s 'http://target:9091/expr?code=1%2B1&auth=by-dev' # {\"output\":\"2\"} curl -s 'http://target:9091/expr?code=upper(%22hello%22)%2B%22-…"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.0625,
+        "title_trigram": 0.1562,
+        "body_containment": 0.0556,
+        "simhash_distance": 20,
+        "tag_overlap": 0.0625,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "web-generic-auth-xiaozhi-cookie-username-impersonation",
+      "title": "小智 ESP32 管理平台：Cookie username 直接查询用户并建会话导致任意账号登录",
+      "path": "web/generic/auth",
+      "filename": "web-generic-auth-xiaozhi-cookie-username-impersonation.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "小智 ESP32 管理平台的 Spring 拦截器 `AuthenticationInterceptor` 在会话为空时会调用 `tryAuthenticateWithCookies`：只要请求带 `Cookie: username=<任意已存在用户名>`，服务端就用该用户名查库、把用户写入 Session 并放行——攻击者无需密码即可冒充 admin 进入后台；同一逻辑还有 `X-WX-OPENID`/`wx_openid`/`wxOpenId` 微信身份变体。",
+        "principle": "- 鉴权入口：`WebMvcConfig#addInterceptors` 注册 `AuthenticationInterceptor`，排除登录/注册/OTA/静态资源等路径后，其余请求进入 `preHandle`。 - `preHandle` 依次尝试：session 中已有用户 → `tryAuthenticateWithCookies` → `tryAuthenticateWithWechat` → `tryAuthenticateWithToken`。 - Cook…",
+        "poc": "GET /api/config/query?start=1&limit=10&configType=llm&provider=&configName=&modelType= HTTP/1.1 Host: target.example:10808 Accept: application/json, text/plain, */* Cookie: username=admin"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.0553,
+        "title_trigram": 0.0625,
+        "body_containment": 0.0824,
+        "simhash_distance": 19,
+        "tag_overlap": 0.1429,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "web-java-component-zookeeper-admin-ip-auth-bypass",
+      "title": "ZooKeeper AdminServer IP 认证绕过：伪造 X-Forwarded-For 冒充 127.0.0.1",
+      "path": "web/java/component",
+      "filename": "web-java-component-zookeeper-admin-ip-auth-bypass.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "ZooKeeper 3.9.0–3.9.2 的 AdminServer 在使用 `IPAuthenticationProvider` 时，通过 `X-Forwarded-For` 首段判断客户端 IP；攻击者发送 `Authorization: ip` 并把 `X-Forwarded-For` 伪造成 `127.0.0.1`，即可被识别为本机、绕过 AdminServer 认证，进而访问 `restore`、`snapshot` 等本应仅管理员可用的命令。",
+        "principle": "- AdminServer 由 Jetty 承载，`JettyAdminServer$CommandServlet.doGet/doPost` 读取 `Authorization` 头并调用 `Commands.runCommand(cmd, zkServer, kwargs, authInfo, request)`。 - `runCommand` 对带 `AuthRequest` 的命令（如 `restore`）执行： ```java final AuthRequest a…",
+        "poc": "GET /commands/restore HTTP/1.1 Host: zk-admin:8080 Authorization: ip X-Forwarded-For: 127.0.0.1"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.0442,
+        "title_trigram": 0.0625,
+        "body_containment": 0.062,
+        "simhash_distance": 28,
+        "tag_overlap": 0.0667,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "web-java-component-dahua-publishing-userauthenticationfilter-path-whitelist-bypass",
+      "title": "大华智慧园区 publishing UserAuthenticationFilter 路径包含即放行：/publishing/publishing/* 与 css/js/png/gif 后缀全模块未授权",
+      "path": "web/java/component",
+      "filename": "web-java-component-dahua-publishing-userauthenticationfilter-path-whitelist-bypass.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "大华智慧园区 publishing 应用的 `UserAuthenticationFilter` 在 `doFilter` 里对请求 URI 做两类“白名单即放行”：`PatternMatchUtils.simpleMatch(\"*/publishing/publishing/*\", requestURI)` 命中就直接 `chain.doFilter`；或者 URI 含 `.` 且后缀在 `allowFileType`（`.css;.js;.png;.gif`）中也直接放行…",
+        "principle": "- **Filter 配置**：`publishing/WEB-INF/web.xml` 将 `authFilter`（`com.dahua.cardsolution.authentication.UserAuthenticationFilter`）映射到 `/*`，并配置 `allowFileType=.css;.js;.png;.gif`。 - **放行逻辑**（`UserAuthenticationFilter.doFilter`）： ```java String re…",
+        "poc": "POST /publishing/publishing/material/file/video HTTP/1.1 Host: target Content-Type: multipart/form-data; boundary=----x ------x Content-Disposition: form-data; name=\"Filedata\"; filename=\"1.jsp\" Conten…"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.0435,
+        "title_trigram": 0.0938,
+        "body_containment": 0.0565,
+        "simhash_distance": 21,
+        "tag_overlap": 0.1429,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "web-generic-auth-host-header-localhost-auth-bypass",
+      "title": "Host 头认证绕过：把 Host 改成 localhost 获取管理员面板",
+      "path": "web/generic/auth",
+      "filename": "web-generic-auth-host-header-localhost-auth-bypass.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "当应用根据 HTTP `Host` 头判断请求是否来自本机/内网并据此授予管理员权限时，把 `Host` 改为 `localhost` 或内网地址即可直接访问管理面板并执行删除用户等管理操作。",
+        "principle": "- 部分应用把“来自 localhost 的请求”视为可信内部请求，用 `Host` 头（或 `X-Forwarded-Host` 等代理头）判断来源；这实际上是把一个完全由客户端控制的请求头当成了认证凭证。 - 前端反向代理未校验/未重写 `Host`，请求可以带着任意 Host 抵达应用；应用看到 `Host: localhost` 就跳过登录或返回管理界面。 - 这类判断通常只影响响应内容（是否渲染管理功能），不改变实际权限模型，因此一旦 Host 可控，管理接口（如删…",
+        "poc": "GET /admin HTTP/1.1 Host: localhost HTTP/1.1 200 OK ... <h1>Users</h1> <a href=\"/admin/delete?username=wiener\">Delete</a> <a href=\"/admin/delete?username=carlos\">Delete</a>"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.0434,
+        "title_trigram": 0.0385,
+        "body_containment": 0.0693,
+        "simhash_distance": 24,
+        "tag_overlap": 0.0,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "web-generic-jwt-hugegraph-hardcoded-secret-token-forgery",
+      "title": "CVE-2024-43441 Apache HugeGraph 硬编码 HS256 密钥：伪造 user_name/user_id 令牌冒充 admin（user_id=-30）读取 /auth/users",
+      "path": "web/generic/jwt",
+      "filename": "web-generic-jwt-hugegraph-hardcoded-secret-token-forgery.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "Apache HugeGraph-Server 1.0–1.3 的 `AuthOptions.AUTH_TOKEN_SECRET` 默认值是硬编码字符串 `FXQXbJtbCLxODc6tGci732pkH1cyf8Qg`，`TokenGenerator` 直接用它做 `Keys.hmacShaKeyFor()` 的 HS256 签名密钥；因为 payload 里只有 `user_name` 与 `user_id` 两个 claim，攻击者用该密钥自签 `{\"user_nam…",
+        "principle": "- `StandardAuthManager#loginUser` 生成的 token payload 是 `ImmutableMap.of(AuthConstant.TOKEN_USER_NAME, username, AuthConstant.TOKEN_USER_ID, user.id.asString())`，即只有用户名与用户 ID，没有角色、没有签名来源绑定。 - `TokenGenerator` 构造时读 `config.get(AuthOptions.AUTH…",
+        "poc": "// 与目标同族的 jjwt 0.11.5；未在本机执行 import io.jsonwebtoken.*; import io.jsonwebtoken.security.Keys; import javax.crypto.SecretKey; import java.nio.charset.StandardCharsets; import java.util.*; public class M…"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.0428,
+        "title_trigram": 0.0625,
+        "body_containment": 0.0657,
+        "simhash_distance": 23,
+        "tag_overlap": 0.0625,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "pentest-initial-access-inetutils-telnetd-user-env-root-login",
+      "title": "GNU Inetutils telnetd USER 环境变量注入 -f root 远程认证绕过（CVE-2026-24061）",
+      "path": "pentest/initial-access",
+      "filename": "pentest-initial-access-inetutils-telnetd-user-env-root-login.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "GNU Inetutils telnetd 在未完成 TELNET 认证时会用客户端通过 NEW_ENVIRON/OLD_ENVIRON 协商传入的 `USER` 环境变量展开 login 启动模板；把 `USER` 设为 `-f root`，`/bin/login` 就会收到独立的 `-f root` 参数并跳过口令校验，直接以 root 身份建立会话（CVE-2026-24061，CVSS 9.8）。",
+        "principle": "- **环境变量受控**：telnetd 启动后会主动发送 `TELOPT_NEW_ENVIRON`/`TELOPT_OLD_ENVIRON`，请求客户端上报环境变量；服务端解析 VAR/VALUE 对后调用 `setenv()` 写入自身进程环境。因此 `USER` 的值完全由客户端决定，不需要任何认证。 - **模板分支**：非 Solaris 系统的 login 启动模板是 `PATH_LOGIN \" -p -h %h %?u{-f %u}{%U}\"`。`%u` 来自 …",
+        "poc": "# 攻击机执行；原文环境为 Ubuntu 22.04 + 自行编译的 inetutils 2.7 USER='-f root' telnet -a <target-ip>"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.04,
+        "title_trigram": 0.0625,
+        "body_containment": 0.0546,
+        "simhash_distance": 24,
+        "tag_overlap": 0.0,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "web-generic-sqli-wordpress-plugin-order-by-time-blind",
+      "title": "WordPress 插件 ORDER BY 裸拼时间盲注：ORDER BY 子查询 SLEEP 逐字符提取管理员哈希（CVE-2026-9179）",
+      "path": "web/generic/sqli",
+      "filename": "web-generic-sqli-wordpress-plugin-order-by-time-blind.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "WP Forms Connector 的 `listPost()` 在认证（可通过缺失密码校验绕过）之后，把 `$_GET['order']` 直接拼进 `ORDER BY post_date $shorting` 并交给 `$wpdb->get_results()`，没有 `$wpdb->prepare()`；MySQL 允许 ORDER BY 后接子查询，因此攻击者可用 `(SELECT 1 FROM (SELECT IF(condition,SLEEP(n),0))x)…",
+        "principle": "- **注入点**：`$shorting = $_GET['order'];` 后拼成 `... ORDER BY $table_name.post_date $shorting LIMIT 0, $pageLimit`，直接进入 `$wpdb->get_results()`。`$wpdb->prepare()` 从未被调用，`order` 也不是值上下文而是 SQL 语法位置，预编译占位符无法覆盖。 - **为什么 ORDER BY 能注入**：SQL 的 ORDER BY…",
+        "poc": "GET /wp-json/wp/v3/post/list?order=DESC&limit=1&status=publish HTTP/1.1 Host: target:9982 Username: admin Password: any"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.0389,
+        "title_trigram": 0.0312,
+        "body_containment": 0.0657,
+        "simhash_distance": 23,
+        "tag_overlap": 0.0,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "web-generic-citrix-bleed-cve-2023-4966-host-overread-session-cookie",
+      "title": "Citrix NetScaler ADC/Gateway CVE-2023-4966（Citrix Bleed）：超长 Host 头撑大 snprintf 预期长度，响应越界读泄露 NSC_AAAC 会话 Cookie",
+      "path": "web/generic",
+      "filename": "web-generic-citrix-bleed-cve-2023-4966-host-overread-session-cookie.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "Citrix NetScaler ADC/Gateway 在配置为网关（VPN 虚拟服务器、ICA 代理、CVPN、RDP 代理）或 AAA 虚拟服务器时，请求 `/oauth/idp/.well-known/openid-configuration` 并把 `Host` 头填到约 24578 字节，`ns_aaa_oauth_send_openid_config` 会把 `snprintf` 的**返回值（格式化后应有长度）**而非实际写入长度传给 `ns_vpn_send…",
+        "principle": "- **漏洞点**：`ns_aaa_oauth_send_openid_config` / `ns_aaa_oauthrp_send_openid_config` 用 `snprintf(print_temp_rule, 0x20000, \"...%.*s...\", uVar5, pbVar8, ...)` 构造 OIDC discovery 的 JSON。`%.*s` 的精度来自 HTTP 请求的 `Host` 头长度，Host 被拼进 issuer、authorizati…",
+        "poc": "import requests from urllib.parse import urljoin url = \"https://ip:port\" headers = {\"Host\": \"a\"*24578} r = requests.get(urljoin(url, \"/oauth/idp/.well-known/openid-configuration\"), headers=headers, ve…"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.038,
+        "title_trigram": 0.0,
+        "body_containment": 0.0759,
+        "simhash_distance": 19,
+        "tag_overlap": 0.0,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    },
+    {
+      "id": "web-java-framework-spring-cloudfoundry-actuator-ignoring-bypass",
+      "title": "CVE-2026-22733 Spring Boot CloudFoundry Actuator：web.ignoring 整段路径 + HandlerMapping 无 catch-all 导致认证绕过",
+      "path": "web/java/framework/spring",
+      "filename": "web-java-framework-spring-cloudfoundry-actuator-ignoring-bypass.md",
+      "status": "verified",
+      "confidence": "high",
+      "excerpt": {
+        "conclusion": "Spring Boot 的 CloudFoundry Actuator 自动配置在旧版本中用 `web.ignoring().requestMatchers(new AntPathRequestMatcher(\"/cloudfoundryapplication/**\"))` 让 Spring Security 完全跳过整个前缀，而 `CloudFoundryWebEndpointServletHandlerMapping` 只处理已注册的 CloudFoundry 端点、未知…",
+        "principle": "- **第一层：Security 整段忽略**。`CloudFoundryActuatorAutoConfiguration$IgnoredCloudFoundryPathsWebSecurityCustomizer` 实现 `WebSecurityCustomizer`，在 `customize(WebSecurity web)` 中调用 `web.ignoring()`。在 Spring Boot 2.7.0-2.7.8 中，匹配器是 `AntPathRequestMat…",
+        "poc": "spring.main.cloud-platform=CLOUD_FOUNDRY management.cloudfoundry.enabled=true management.endpoints.web.exposure.include=*"
+      },
+      "scores": {
+        "exact": false,
+        "trigram": 0.0333,
+        "title_trigram": 0.0,
+        "body_containment": 0.0667,
+        "simhash_distance": 22,
+        "tag_overlap": 0.1333,
+        "cosine": null
+      },
+      "verdict": "new",
+      "action": "new"
+    }
+  ],
+  "recommendation": "new",
+  "embedding_error": null,
+  "summary": {
+    "duplicate": 0,
+    "likely_duplicate": 0,
+    "related": 0,
+    "new": 20
+  },
+  "draft_hash": "325c7784e2717d942b782b77122b54c873205c0459fb5e224d439e3204570a18"
+}
